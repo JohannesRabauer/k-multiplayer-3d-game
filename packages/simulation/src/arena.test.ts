@@ -3,12 +3,14 @@ import { describe, it } from "node:test";
 
 import {
   ARENA_OBSTACLES,
+  ARENA_WALL_X,
   BLUE_SPAWNS,
   PARKING_SLOTS,
   PLAYER_RADIUS,
   RED_SPAWNS,
   carCircles,
   getVehicleExit,
+  raycastObstacles,
   resolveMovement,
   resolveVehicleMovement,
   type CircleObstacle
@@ -178,5 +180,21 @@ void describe("driving collisions", () => {
       x = resolveVehicleMovement(x, z, x - 0.1, z, Math.PI / 2, parked).x;
     }
     assert.ok(x > -12.5 + 3.4 - 0.2, `stopped at ${String(x)}`);
+  });
+});
+
+void describe("shots", () => {
+  void it("end at a building", () => {
+    // The north-west building spans x -19 to -9 and z 7 to 15.
+    assert.equal(raycastObstacles(-21, 11, 1, 0, 40), 2);
+  });
+
+  void it("end at the wall around the arena", () => {
+    assert.equal(raycastObstacles(20, 0, 1, 0, 40), ARENA_WALL_X - 20);
+    assert.equal(raycastObstacles(-20, 0, -1, 0, 40), ARENA_WALL_X - 20);
+  });
+
+  void it("fly on when nothing is in range", () => {
+    assert.equal(raycastObstacles(20, 0, 1, 0, 2), undefined);
   });
 });

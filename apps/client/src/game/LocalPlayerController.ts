@@ -6,6 +6,8 @@ import type { Observer } from "@babylonjs/core/Misc/observable";
 import type { Scene } from "@babylonjs/core/scene";
 import { DEFAULT_GAME_CONFIG } from "@scooter-shooter/game-config";
 import {
+  DASH,
+  PICKUP_EFFECTS,
   VEHICLE_SPEED_MULTIPLIER,
   getVehicleExit,
   resolveMovement,
@@ -25,7 +27,7 @@ export interface VehiclePose {
 
 /**
  * Moves the local player (on foot or in their car) with the same collision
- * code the server runs. The walls, buildings and parked cars the player sees
+ * code the host runs. The walls, buildings and parked cars the player sees
  * are therefore exactly the ones that stop them: there is no second, slightly
  * different physics world to snag on, and online prediction agrees with the
  * authoritative simulation.
@@ -37,7 +39,15 @@ export class LocalPlayerController {
   readonly #mesh: AbstractMesh;
   readonly #movementInput = Vector2.Zero();
   readonly #observer: Observer<Scene>;
-  readonly #worldMoveDirection = Vector2.Zero();
+  /** Movement since it was last reported, so the host repeats it exactly. */
+  #reported = { x: 0, z: 0, dashMs: 0, totalMs: 0 };
+  #dashRemainingMs = 0;
+  #dashReadyAtMs = 0;
+  #speed = 0;
+  /** Set while a speed pickup works. */
+  isBoosted = false;
+  /** Set while the player is out of the round. */
+  isFrozen = false;
   #vehicleYaw: number | undefined;
 
   constructor(
@@ -77,12 +87,43 @@ export class LocalPlayerController {
   }
 
   /**
-   * The world-space direction the player is currently moving, which is what an
-   * online match sends upstream. The server has no camera, so camera-relative
-   * input has to be resolved here first.
+   * The average world-space direction and the dash time since the last call,
+   * which is what the host needs to repeat this movement on its side.
    */
-  getWorldMoveDirection(): { readonly x: number; readonly z: number } {
-    return { x: this.#worldMoveDirection.x, z: this.#worldMoveDirection.y };
+  takeMotion(): {
+    readonly x: number;
+    readonly z: number;
+    readonly dashMs: number;
+  } {
+    const { dashMs, totalMs, x, z } = this.#reported;
+    this.#reported = { x: 0, z: 0, dashMs: 0, totalMs: 0 };
+    return totalMs === 0
+      ? { x: 0, z: 0, dashMs: 0 }
+      : { x: x / totalMs, z: z / totalMs, dashMs };
+  }
+
+  /** Current speed in metres per second, for the walking animation. */
+  get speed(): number {
+    return this.#speed;
+  }
+
+  /** Starts a dash if it is ready; returns whether it did. */
+  dash(nowMs: number): boolean {
+    if (this.isFrozen || this.isDriving() || nowMs < this.#dashReadyAtMs) {
+      return false;
+    }
+    this.#dashRemainingMs = DASH.durationMs;
+    this.#dashReadyAtMs = nowMs + DASH.cooldownMs;
+    return true;
+  }
+
+  /** From 0 (just used) to 1 (ready). */
+  getDashCharge(nowMs: number): number {
+    return Scalar.Clamp(
+      1 - (this.#dashReadyAtMs - nowMs) / DASH.cooldownMs,
+      0,
+      1
+    );
   }
 
   isDriving(): boolean {
@@ -172,10 +213,24 @@ export class LocalPlayerController {
       .scale(input.y)
       .addInPlace(cameraRight.scale(input.x));
 
-    const hasMovement = movement.lengthSquared() > 0;
+    const dashMs =
+      this.#vehicleYaw === undefined
+        ? Math.min(this.#dashRemainingMs, deltaSeconds * 1_000)
+        : 0;
+    this.#dashRemainingMs -= dashMs;
+    if (dashMs > 0 && movement.lengthSquared() === 0) {
+      // Dashing from a standstill goes where the player looks.
+      const facing = this.#mesh.rotation.y;
+      movement.set(Math.sin(facing), 0, Math.cos(facing));
+    }
+
+    const hasMovement = !this.isFrozen && movement.lengthSquared() > 0;
+    this.#reported.totalMs += deltaSeconds * 1_000;
     if (hasMovement) {
       movement.normalize();
-      this.#worldMoveDirection.set(movement.x, movement.z);
+      this.#reported.x += movement.x * deltaSeconds * 1_000;
+      this.#reported.z += movement.z * deltaSeconds * 1_000;
+      this.#reported.dashMs += dashMs;
       if (this.#vehicleYaw !== undefined) {
         const targetAngle = Math.atan2(movement.x, movement.z);
         const delta = Math.atan2(
@@ -185,18 +240,20 @@ export class LocalPlayerController {
         const maximumTurn = VEHICLE_TURN_RATE_RADIANS_PER_SECOND * deltaSeconds;
         this.#vehicleYaw += Scalar.Clamp(delta, -maximumTurn, maximumTurn);
       }
-    } else {
-      this.#worldMoveDirection.setAll(0);
     }
 
-    // The mesh position is the source of truth, so a respawn or a server
-    // correction applied from outside is picked up here.
+    // The mesh position is the source of truth, so a respawn or a
+    // correction by the host applied from outside is picked up here.
     const fromX = this.#mesh.position.x;
     const fromZ = this.#mesh.position.z;
     const distance =
       DEFAULT_GAME_CONFIG.movement.speedMetersPerSecond *
-      (this.#vehicleYaw === undefined ? 1 : VEHICLE_SPEED_MULTIPLIER) *
-      deltaSeconds;
+      (this.#vehicleYaw !== undefined
+        ? VEHICLE_SPEED_MULTIPLIER
+        : this.isBoosted
+          ? PICKUP_EFFECTS.speedMultiplier
+          : 1) *
+      (deltaSeconds + (dashMs / 1_000) * (DASH.speedMultiplier - 1));
     const toX = fromX + (hasMovement ? movement.x * distance : 0);
     const toZ = fromZ + (hasMovement ? movement.z * distance : 0);
 
@@ -212,5 +269,9 @@ export class LocalPlayerController {
             this.#getCircles()
           );
     this.#mesh.position.set(resolved.x, CAPSULE_CENTER_HEIGHT, resolved.z);
+    if (deltaSeconds > 0) {
+      this.#speed =
+        Math.hypot(resolved.x - fromX, resolved.z - fromZ) / deltaSeconds;
+    }
   }
 }

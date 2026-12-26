@@ -1,13 +1,14 @@
 import { expect, test, type Page } from "@playwright/test";
 
-const SERVER_OVERRIDE = "?server=ws://127.0.0.1:8787";
-
-async function openLobby(page: Page): Promise<void> {
-  await page.goto(SERVER_OVERRIDE);
-  await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.locator("#entry-screen")).toBeVisible();
-  await expect(page.locator("#host-game")).toBeEnabled();
-}
+import {
+  hostGame,
+  joinGame,
+  openLobby,
+  openMenu,
+  readOthers,
+  readShell,
+  withTwoPlayers
+} from "./helpers.js";
 
 async function customize(page: Page): Promise<void> {
   await page.locator("#open-skin-editor").click();
@@ -27,7 +28,7 @@ async function customize(page: Page): Promise<void> {
 }
 
 test("a saved skin survives a restart", async ({ page }) => {
-  await openLobby(page);
+  await openMenu(page);
   await customize(page);
 
   await page.reload();
@@ -48,41 +49,15 @@ test("a saved skin survives a restart", async ({ page }) => {
 test("other players see the exact skin, health and score", async ({
   browser
 }) => {
-  test.setTimeout(240_000);
-  const hostContext = await browser.newContext();
-  const guestContext = await browser.newContext();
-  const host = await hostContext.newPage();
-  const guest = await guestContext.newPage();
-
-  try {
-    await openLobby(host);
+  test.setTimeout(180_000);
+  await withTwoPlayers(browser, async (host, guest) => {
+    await Promise.all([openLobby(host), openLobby(guest)]);
     await customize(host);
     await host.locator("#skin-close").click();
-    await host.locator("#host-game").click();
-    await expect(host.locator("#room-code")).toHaveText(/^[A-Z2-9]{6}$/, {
-      timeout: 120_000
-    });
-    const roomCode = (
-      (await host.locator("#room-code").textContent()) ?? ""
-    ).trim();
-
-    await openLobby(guest);
-    await guest.locator("#join-code").fill(roomCode);
-    await guest.locator("#join-game").click();
+    await joinGame(guest, await hostGame(host, "battle", "0"));
 
     await expect
-      .poll(
-        async () => {
-          const raw = await guest
-            .locator("#game-shell")
-            .getAttribute("data-online-remotes");
-          const remotes = JSON.parse(raw ?? "[]") as {
-            skin: Record<string, string>;
-          }[];
-          return remotes[0]?.skin;
-        },
-        { timeout: 150_000 }
-      )
+      .poll(async () => (await readOthers(guest))[0]?.skin, { timeout: 20_000 })
       .toMatchObject({
         headwear: "knight",
         glasses: "sunglasses",
@@ -94,22 +69,12 @@ test("other players see the exact skin, health and score", async ({
         eyeColor: "#00ff88"
       });
 
-    // Both devices must agree on score and on the local player's health.
-    await expect(guest.locator("#game-shell")).toHaveAttribute(
-      "data-online-score",
-      /^\d+-\d+$/
+    // Both devices agree on the score, and nobody is hurt yet.
+    expect(await readShell(guest, "online-score")).toMatch(/^\d+-\d+$/);
+    expect(await readShell(guest, "online-score")).toBe(
+      await readShell(host, "online-score")
     );
-    const hostScore = await host
-      .locator("#game-shell")
-      .getAttribute("data-online-score");
-    const guestScore = await guest
-      .locator("#game-shell")
-      .getAttribute("data-online-score");
-    expect(guestScore).toBe(hostScore);
-    await guest.waitForTimeout(500);
+    expect(await readShell(guest, "online-health")).toBe("100");
     await guest.screenshot({ path: "test-results/guest-view.png" });
-  } finally {
-    await hostContext.close();
-    await guestContext.close();
-  }
+  });
 });

@@ -21,7 +21,7 @@ export interface CarPose {
 /** The player's own car: parked in its bay, or being driven away from it. */
 export class OwnCar {
   readonly pose: CarPose;
-  readonly slot: number;
+  slot: number;
   node: TransformNode;
   design: CarDesign;
   driving = false;
@@ -50,7 +50,7 @@ export class OwnCar {
     this.apply();
   }
 
-  /** Sends the car back to its own bay, as the server does on a respawn. */
+  /** Sends the car back to its own bay, as the host does on a respawn. */
   returnToBay(): void {
     const bay = getParkingSlot(this.slot);
     this.driving = false;
@@ -66,13 +66,12 @@ export class OwnCar {
 }
 
 /**
- * Everything parked on the road: the player's own car, filler cars that keep
- * the lot looking lived in, and (online) whatever other players left standing.
+ * Everything parked on the road: the player's own car and whatever others left
+ * standing.
  * It is the single place that knows which circles currently block movement.
  */
 export class CarLot {
   readonly #scene: Scene;
-  readonly #decor: { node: TransformNode; circles: CircleObstacle[] }[] = [];
   #own: OwnCar | undefined;
   #getRemoteCircles: () => readonly CircleObstacle[] = () => [];
 
@@ -84,27 +83,13 @@ export class CarLot {
     return this.#own;
   }
 
-  get decorCount(): number {
-    return this.#decor.length;
-  }
-
   placeOwn(design: CarDesign, slot: number): OwnCar {
     this.#own?.node.dispose(false, false);
     this.#own = new OwnCar(this.#scene, design, slot);
     return this.#own;
   }
 
-  /** A scenery car in the given bay. Solid, but nobody drives it. */
-  placeDecor(design: CarDesign, slot: number): void {
-    const bay = getParkingSlot(slot);
-    const node = buildCar(this.#scene, design, `parked-car-${String(slot)}`);
-    node.position.set(bay.x, CAR_GROUND_OFFSET, bay.z);
-    node.rotation.y = bay.yaw;
-    node.freezeWorldMatrix();
-    this.#decor.push({ node, circles: [...carCircles(bay.x, bay.z, bay.yaw)] });
-  }
-
-  /** Online, other players' standing cars come from the renderer. */
+  /** Other players' standing cars come from the renderer. */
   setRemoteCircles(provider: () => readonly CircleObstacle[]): void {
     this.#getRemoteCircles = provider;
   }
@@ -112,9 +97,6 @@ export class CarLot {
   /** Circles that block a walker or a driver right now. */
   getCircles(): readonly CircleObstacle[] {
     const circles: CircleObstacle[] = [];
-    for (const decor of this.#decor) {
-      circles.push(...decor.circles);
-    }
     circles.push(...this.#getRemoteCircles());
     const own = this.#own;
     if (own !== undefined && !own.driving) {

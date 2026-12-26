@@ -30,6 +30,20 @@ export function buildCharacter(
   root.parent = parent;
   root.position.y = FEET_OFFSET;
 
+  // Arms and legs hang on their own pivots, so they can swing while walking.
+  const limb = (part: string, x: number, y: number): TransformNode => {
+    const node = new TransformNode(`${name}-${part}`, scene);
+    node.parent = root;
+    node.position.set(x, y, 0);
+    return node;
+  };
+  const limbs: CharacterLimbs = {
+    legs: [limb("left-leg", -0.17, 0.88), limb("right-leg", 0.17, 0.88)],
+    arms: [limb("left-arm", -0.47, 1.62), limb("right-arm", 0.47, 1.62)]
+  };
+  root.metadata = limbs;
+  let pivots: readonly [TransformNode, TransformNode] | undefined;
+
   const materials = new Map<string, StandardMaterial>();
   const material = (hex: string, alpha = 1): StandardMaterial => {
     const key = `${hex}|${String(alpha)}`;
@@ -53,8 +67,13 @@ export function buildCharacter(
     hex: string,
     alpha = 1
   ): Mesh => {
-    mesh.parent = root;
-    mesh.position.set(x, y, z);
+    const pivot = x === 0 ? undefined : pivots?.[x < 0 ? 0 : 1];
+    mesh.parent = pivot ?? root;
+    mesh.position.set(
+      x - (pivot?.position.x ?? 0),
+      y - (pivot?.position.y ?? 0),
+      z
+    );
     mesh.material = material(hex, alpha);
     mesh.isPickable = false;
     mesh.checkCollisions = false;
@@ -123,13 +142,45 @@ export function buildCharacter(
     );
 
   const skinTone = skin.skinColor;
+  pivots = limbs.legs;
   buildLegsAndShoes(skin, box, skinTone);
+  pivots = limbs.arms;
   buildTorsoAndArms(skin, box, skinTone);
+  pivots = undefined;
   buildHead(skin, box, skinTone);
   buildGlasses(skin, box, cylinder);
   buildHeadwear(skin, box, cylinder, sphere);
 
   return root;
+}
+
+interface CharacterLimbs {
+  readonly legs: readonly [TransformNode, TransformNode];
+  readonly arms: readonly [TransformNode, TransformNode];
+}
+
+/**
+ * Poses a character for this moment of its walk. `stride` grows with the
+ * distance covered and `effort` runs from 0 (standing) to 1 (full speed).
+ */
+export function poseCharacter(
+  character: TransformNode,
+  stride: number,
+  effort: number
+): void {
+  const limbs = character.metadata as CharacterLimbs | null;
+  if (limbs === null) {
+    return;
+  }
+  const swing = Math.sin(stride) * effort;
+  limbs.legs[0].rotation.x = swing * 0.8;
+  limbs.legs[1].rotation.x = -swing * 0.8;
+  limbs.arms[0].rotation.x = -swing * 0.7;
+  // The right hand holds the weapon up in front.
+  limbs.arms[1].rotation.x = -1.35;
+  character.position.y =
+    FEET_OFFSET + Math.abs(Math.cos(stride)) * 0.08 * effort;
+  character.rotation.x = 0.08 * effort;
 }
 
 type BoxFactory = (

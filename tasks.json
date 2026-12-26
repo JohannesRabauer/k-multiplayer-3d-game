@@ -9,7 +9,7 @@
     "done": "Acceptance criteria were verified and evidence is recorded.",
     "blocked": "Cannot proceed without an external prerequisite; blockedReason must be present."
   },
-  "updatedAt": "2026-09-20",
+  "updatedAt": "2026-12-26",
   "tasks": [
     {
       "id": "planning-001",
@@ -639,25 +639,11 @@
       ]
     },
     {
-      "id": "m3-008",
-      "milestone": "two-player-multiplayer",
-      "title": "Implement authoritative online Team Deathmatch",
-      "status": "blocked",
-      "dependsOn": ["m3-006", "m2-004"],
-      "acceptanceCriteria": [
-        "The server owns teams, countdown, timer, score, result, reset, and spawn selection.",
-        "A player leaving cannot crash or permanently block the room."
-      ],
-      "evidence": [
-        "Online matches currently run the simpler waiting_for_players/in_progress/ended phases rather than the offline RoundMatch structure. The two need to converge before this can be called done."
-      ]
-    },
-    {
       "id": "m3-009",
       "milestone": "two-player-multiplayer",
       "title": "Implement disconnect and reconnect handling",
       "status": "done",
-      "dependsOn": ["m3-002", "m3-008"],
+      "dependsOn": ["m3-002"],
       "acceptanceCriteria": [
         "Transient disconnects retry with capped exponential backoff for up to 15 seconds.",
         "A reconnect requires the same user and a valid reconnect token.",
@@ -672,7 +658,7 @@
       "milestone": "two-player-multiplayer",
       "title": "Verify the two-player multiplayer gate",
       "status": "done",
-      "dependsOn": ["m3-004", "m3-005", "m3-007", "m3-008", "m3-009"],
+      "dependsOn": ["m3-004", "m3-005", "m3-007", "m3-009"],
       "acceptanceCriteria": [
         "Two real mobile devices complete three consecutive matches.",
         "Movement, shots, health, eliminations, score, timer, disconnect, and reconnect are verified.",
@@ -684,222 +670,6 @@
         "11 server unit tests and 11 Playwright tests pass.",
         "Production playtest: two browser contexts signed in as Firebase guests on https://johannesrabauer.github.io/k-multiplayer-3d-game/, the host opened room 2Y2T95 over wss to Cloud Run, the guest joined by code, and both reported one remote player."
       ]
-    },
-    {
-      "id": "m4-001",
-      "milestone": "four-player-public-test",
-      "title": "Implement Quick Play room filling and join-in-progress",
-      "status": "pending",
-      "dependsOn": ["m3-008"],
-      "acceptanceCriteria": [
-        "Quick Play fills an eligible open room while maintaining balanced teams.",
-        "Late joiners receive the current authoritative state and a safe spawn.",
-        "A match starts only when both teams have a player."
-      ],
-      "evidence": []
-    },
-    {
-      "id": "m4-002",
-      "milestone": "four-player-public-test",
-      "title": "Implement Firestore player profiles",
-      "status": "pending",
-      "dependsOn": ["m3-001", "m0-009"],
-      "acceptanceCriteria": [
-        "Profiles store the minimum schema defined in the GDD.",
-        "Only the backend can modify authoritative progression fields.",
-        "Schema versions and timestamps are recorded."
-      ],
-      "evidence": []
-    },
-    {
-      "id": "m4-003",
-      "milestone": "four-player-public-test",
-      "title": "Implement levels and XP rewards",
-      "status": "pending",
-      "dependsOn": ["m4-002", "m3-008"],
-      "acceptanceCriteria": [
-        "The server awards configured completion, win, and elimination XP.",
-        "Level progression is bounded from 1 through 100.",
-        "Retries cannot award the same match twice."
-      ],
-      "evidence": []
-    },
-    {
-      "id": "m4-004",
-      "milestone": "four-player-public-test",
-      "title": "Implement Power Point rewards",
-      "status": "pending",
-      "dependsOn": ["m4-002", "m3-008"],
-      "acceptanceCriteria": [
-        "The server awards configured completion and win currency.",
-        "Transactions use unique IDs and are idempotent.",
-        "Clients cannot directly modify balances."
-      ],
-      "evidence": []
-    },
-    {
-      "id": "m4-005",
-      "milestone": "four-player-public-test",
-      "title": "Implement menu, profile, and result flows",
-      "status": "pending",
-      "dependsOn": ["m4-001", "m4-003", "m4-004"],
-      "acceptanceCriteria": [
-        "Players can enter Quick Play, inspect level and Power Points, view results, replay, and return to menu.",
-        "Unavailable future features are not presented as functional."
-      ],
-      "evidence": []
-    },
-    {
-      "id": "m4-006",
-      "milestone": "four-player-public-test",
-      "title": "Add privacy-minimal observability",
-      "status": "pending",
-      "dependsOn": ["m0-012", "m4-001"],
-      "acceptanceCriteria": [
-        "Metrics cover connections, rooms, tick duration, snapshot traffic, errors, matches, and reconnect outcomes.",
-        "Client errors exclude free-form personal content.",
-        "Production logs exclude successful per-tick traffic."
-      ],
-      "evidence": []
-    },
-    {
-      "id": "m4-007",
-      "milestone": "four-player-public-test",
-      "title": "Create headless multiplayer load clients",
-      "status": "pending",
-      "dependsOn": ["m4-001", "m3-006"],
-      "acceptanceCriteria": [
-        "Headless clients authenticate in a test environment, join rooms, move, aim, fire, and remain connected.",
-        "Runs are bounded by client count and duration.",
-        "Results report errors, latency, traffic, and completion."
-      ],
-      "evidence": []
-    },
-    {
-      "id": "m4-008",
-      "milestone": "four-player-public-test",
-      "title": "Verify the four-player public-test gate",
-      "status": "pending",
-      "dependsOn": ["m3-010", "m4-005", "m4-006", "m4-007"],
-      "acceptanceCriteria": [
-        "Four players complete three consecutive matches without restart, unrecoverable desync, or client crash.",
-        "The installed PWA reaches the secure production WebSocket endpoint.",
-        "Performance, cost, and operational evidence meet the GDD success criteria."
-      ],
-      "evidence": []
-    },
-    {
-      "id": "m5-001",
-      "milestone": "capacity-validation",
-      "title": "Profile simulation and network capacity",
-      "status": "pending",
-      "dependsOn": ["m4-008"],
-      "acceptanceCriteria": [
-        "CPU, memory, tick percentiles, bandwidth, errors, and cost per player-hour are recorded.",
-        "The largest stable room size is identified without changing the advertised cap."
-      ],
-      "evidence": []
-    },
-    {
-      "id": "m5-002",
-      "milestone": "capacity-validation",
-      "title": "Run stepped load tests from 4 to 20 players",
-      "status": "pending",
-      "dependsOn": ["m5-001"],
-      "acceptanceCriteria": [
-        "Bounded tests run at 4, 8, 12, 16, and 20 clients.",
-        "Each approved step meets server tick, traffic, error, and reconciliation budgets.",
-        "A real-device match verifies each approved capacity step."
-      ],
-      "evidence": []
-    },
-    {
-      "id": "m5-003",
-      "milestone": "capacity-validation",
-      "title": "Decide the multi-instance room ownership strategy",
-      "status": "pending",
-      "dependsOn": ["m5-002"],
-      "acceptanceCriteria": [
-        "The decision compares one larger instance, instance-aware routing, and a dedicated game-server platform.",
-        "The design does not rely on best-effort session affinity as a room ownership guarantee.",
-        "The choice includes expected baseline and player-hour cost."
-      ],
-      "evidence": []
-    },
-    {
-      "id": "m5-004",
-      "milestone": "capacity-validation",
-      "title": "Publish the verified player cap",
-      "status": "pending",
-      "dependsOn": ["m5-002", "m5-003"],
-      "acceptanceCriteria": [
-        "Configuration, UI, and documentation use the highest verified capacity and no higher value.",
-        "If 20 players are not verified, the lower supported cap remains explicit."
-      ],
-      "evidence": []
-    },
-    {
-      "id": "m6-001",
-      "milestone": "future-expansion",
-      "title": "Implement the extensible character catalog",
-      "status": "pending",
-      "dependsOn": ["m4-008"],
-      "acceptanceCriteria": [
-        "Character definitions, selection, ownership, and persistence support adding content without core-code changes.",
-        "One original character remains fully usable."
-      ],
-      "evidence": []
-    },
-    {
-      "id": "m6-002",
-      "milestone": "future-expansion",
-      "title": "Implement cosmetic costumes and unlocks",
-      "status": "pending",
-      "dependsOn": ["m6-001", "m4-004"],
-      "acceptanceCriteria": [
-        "Cosmetics alter presentation only.",
-        "Unlock requirements and Power Point spending are server-authoritative and idempotent.",
-        "Asset license metadata is recorded."
-      ],
-      "evidence": []
-    },
-    {
-      "id": "m6-003",
-      "milestone": "future-expansion",
-      "title": "Implement one simple vehicle",
-      "status": "pending",
-      "dependsOn": ["m4-008"],
-      "acceptanceCriteria": [
-        "The vehicle has server-authoritative entry, exit, movement, collision, and replication.",
-        "Vehicle use preserves mobile performance and cannot bypass map boundaries."
-      ],
-      "evidence": []
-    },
-    {
-      "id": "m6-004",
-      "milestone": "future-expansion",
-      "title": "Add isolated additional game modes",
-      "status": "pending",
-      "dependsOn": ["m5-004"],
-      "acceptanceCriteria": [
-        "Each new mode implements the documented GameMode contract.",
-        "Core networking does not accumulate mode-specific conditionals.",
-        "Each mode has independent rule and lifecycle tests."
-      ],
-      "evidence": []
-    },
-    {
-      "id": "m6-005",
-      "milestone": "future-expansion",
-      "title": "Implement the optional AI costume idea service",
-      "status": "pending",
-      "dependsOn": ["m6-002"],
-      "acceptanceCriteria": [
-        "The feature is separately deployable and guarded by a feature flag.",
-        "Its failure cannot block login, matchmaking, progression, or normal costume selection.",
-        "Moderation, rate limits, originality safeguards, and a separate cost budget are verified before enablement."
-      ],
-      "evidence": []
     },
     {
       "id": "m2-011",
@@ -943,6 +713,41 @@
         "150 s playtest on 2026-09-20 recorded rounds 1-3 cycling warmup to in_progress to round_ended to intermission to match_ended, with 40 of 83 bot shots hitting a stationary player.",
         "CI run 35514649071 on 6c113f2 is green after the browser test moved from the momentary data-bot-shot-effects sample to the cumulative data-bot-shots-fired and data-bot-shot-effects-rendered counters; a 6x CPU-throttle probe showed bots need about 25 s to engage on a loaded runner, against about 5 s unthrottled.",
         "130 s playtest of the deployed GitHub Pages build on 2026-09-20 observed rounds 1-3, match_ended, and the automatic restart at warmup with zero page errors; bots held fire outside live rounds, every one of 90 shots rendered a tracer, and only 47 hit a stationary player."
+      ]
+    },
+    {
+      "id": "p2p-001",
+      "milestone": "peer-to-peer",
+      "title": "Replace the cloud backend with direct connections between devices",
+      "status": "done",
+      "dependsOn": ["m2-012"],
+      "acceptanceCriteria": [
+        "No Google Cloud, Firebase or other paid service is needed to run the game.",
+        "Devices join by a five-character code, and the match runs in the host's browser.",
+        "Solo play uses the same match engine without a network."
+      ],
+      "evidence": [
+        "packages/match",
+        "apps/client/src/net",
+        "tests/smoke/multiplayer.spec.ts",
+        "docs/GDD.md"
+      ]
+    },
+    {
+      "id": "p2p-002",
+      "milestone": "peer-to-peer",
+      "title": "Extend gameplay, controls and visuals",
+      "status": "done",
+      "dependsOn": ["p2p-001"],
+      "acceptanceCriteria": [
+        "Co-op and team modes, three weapons, pickups, shield, dash and car ramming work solo and between devices.",
+        "Keyboard and mouse, touch and gamepad can all play.",
+        "The arena has shadows, three times of day, a minimap, a score list and an elimination feed."
+      ],
+      "evidence": [
+        "packages/match/src/match.test.ts",
+        "tests/smoke/desktop.spec.ts",
+        "docs/GDD.md"
       ]
     }
   ]

@@ -62,7 +62,7 @@ export class VehicleController {
     this.#playerVisual.setEnabled(true);
   }
 
-  /** The server refused or reset the drive, so the car is back in its bay. */
+  /** The host refused or reset the drive, so the car is back in its bay. */
   resetToBay(): void {
     if (this.#car.driving) {
       this.#playerController.exitVehicle();
@@ -95,6 +95,10 @@ export class VehicleController {
       this.#toggleVehicle();
     }
   };
+
+  toggle(): void {
+    this.#toggleVehicle();
+  }
 
   readonly #toggleVehicle = (): void => {
     if (this.#car.driving) {

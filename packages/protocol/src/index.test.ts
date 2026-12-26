@@ -18,6 +18,8 @@ import {
   upsertSkin,
   DEFAULT_SKIN,
   PROTOCOL_VERSION,
+  normalizeDisplayName,
+  normalizeRoomCode,
   parseSkinOrDefault,
   parseClientMessage,
   parseServerMessage
@@ -28,7 +30,8 @@ void describe("client protocol", () => {
     const message = parseClientMessage({
       type: "hello",
       protocolVersion: PROTOCOL_VERSION,
-      authToken: "firebase-token",
+      clientId: "client-1",
+      displayName: "Kim",
       clientBuild: "abc123"
     });
 
@@ -40,7 +43,8 @@ void describe("client protocol", () => {
       parseClientMessage({
         type: "hello",
         protocolVersion: PROTOCOL_VERSION + 1,
-        authToken: "firebase-token",
+        clientId: "client-1",
+        displayName: "Kim",
         clientBuild: "abc123"
       });
     });
@@ -66,7 +70,7 @@ void describe("client protocol", () => {
   void it("rejects unknown message fields", () => {
     assert.throws(() => {
       parseClientMessage({
-        type: "joinQuickPlay",
+        type: "join",
         trustedByClient: true
       });
     });
@@ -88,7 +92,11 @@ void describe("server protocol", () => {
           yaw: 0,
           pitch: 0,
           health: 100,
+          shield: 0,
+          weapon: "pistol",
           ammo: 8,
+          isBoosted: false,
+          isProtected: false,
           isAlive: true,
           lastProcessedInput: 9
         }
@@ -105,6 +113,7 @@ void describe("server protocol", () => {
         attackerId: "player-1",
         targetId: "player-2",
         amount: 25,
+        cause: "shot",
         remainingHealth: -1
       });
     });
@@ -232,5 +241,19 @@ void describe("car designs", () => {
     for (const preset of NPC_CARS) {
       assert.deepEqual(parseCarOrDefault(preset), normalizeCar(preset));
     }
+  });
+});
+
+void describe("typed input", () => {
+  void it("turns whatever was typed into a clean room code", () => {
+    assert.equal(normalizeRoomCode(" ab-c 2 3"), "ABC23");
+    assert.equal(normalizeRoomCode("O0I1L"), "");
+    assert.equal(normalizeRoomCode("abcdefgh"), "ABCDE");
+  });
+
+  void it("cleans and shortens player names", () => {
+    assert.equal(normalizeDisplayName("  Kim   <b>  "), "Kim b");
+    assert.equal(normalizeDisplayName("x".repeat(40)).length, 16);
+    assert.equal(normalizeDisplayName("   "), "");
   });
 });

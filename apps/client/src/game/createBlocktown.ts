@@ -1,6 +1,7 @@
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
+import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import type { Scene } from "@babylonjs/core/scene";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
@@ -12,12 +13,12 @@ import {
 } from "@scooter-shooter/simulation";
 
 export interface BlocktownMap {
-  readonly blueSpawnPositions: readonly [Vector3, Vector3];
-  readonly collisionMeshes: readonly AbstractMesh[];
-  readonly playAreaMaximum: Vector3;
-  readonly playAreaMinimum: Vector3;
-  readonly redSpawnPositions: readonly [Vector3, Vector3];
-  readonly root: TransformNode;
+  /** Large flat surfaces that show shadows. */
+  readonly floors: readonly AbstractMesh[];
+  /** Solid blocks that throw shadows. */
+  readonly blocks: readonly AbstractMesh[];
+  readonly lampMaterial: StandardMaterial;
+  readonly windowMaterial: StandardMaterial;
 }
 
 interface BoxDefinition {
@@ -34,7 +35,6 @@ function createMaterials(scene: Scene) {
     const material = new StandardMaterial(name, scene);
     material.diffuseColor = Color3.FromHexString(color);
     material.specularColor = Color3.Black();
-    material.freeze();
     return material;
   };
 
@@ -259,16 +259,13 @@ export function createBlocktown(scene: Scene): BlocktownMap {
     }
   });
 
+  addRoadMarkings(scene, root, materials.line);
+  const { lampMaterial, windowMaterial } = addSurroundings(scene, root);
+
   const toVector = (spawn: { x: number; z: number }): Vector3 =>
     new Vector3(spawn.x, 0.1, spawn.z);
-  const blueSpawnPositions = [
-    toVector(BLUE_SPAWNS[0] ?? { x: -21, z: -8 }),
-    toVector(BLUE_SPAWNS[1] ?? { x: -21, z: 8 })
-  ] as const;
-  const redSpawnPositions = [
-    toVector(RED_SPAWNS[0] ?? { x: 21, z: -8 }),
-    toVector(RED_SPAWNS[1] ?? { x: 21, z: 8 })
-  ] as const;
+  const blueSpawnPositions = BLUE_SPAWNS.slice(0, 2).map(toVector);
+  const redSpawnPositions = RED_SPAWNS.slice(0, 2).map(toVector);
 
   for (const [team, positions] of [
     ["blue", blueSpawnPositions],
@@ -287,12 +284,211 @@ export function createBlocktown(scene: Scene): BlocktownMap {
     });
   }
 
+  const isFloor = (mesh: AbstractMesh): boolean =>
+    ["ground", "main-road", "cross-road", "central-plaza"].includes(mesh.name);
+  mergeDecoration(root, collisionMeshes);
   return {
-    blueSpawnPositions,
-    collisionMeshes,
-    playAreaMaximum: new Vector3(23.5, 10, 17.5),
-    playAreaMinimum: new Vector3(-23.5, 0, -17.5),
-    redSpawnPositions,
-    root
+    floors: collisionMeshes.filter(isFloor),
+    blocks: collisionMeshes.filter((mesh) => !isFloor(mesh)),
+    lampMaterial,
+    windowMaterial
   };
+}
+
+/** Turns everything of one color into one mesh, which draws much faster. */
+function mergeDecoration(
+  root: TransformNode,
+  separate: readonly AbstractMesh[]
+): void {
+  const groups = new Map<string, Mesh[]>();
+  for (const mesh of root.getChildMeshes(true)) {
+    if (mesh instanceof Mesh && !separate.includes(mesh)) {
+      const key = mesh.material?.name ?? "";
+      groups.set(key, [...(groups.get(key) ?? []), mesh]);
+    }
+  }
+  for (const [name, meshes] of groups) {
+    const merged = Mesh.MergeMeshes(meshes, true, true);
+    if (merged !== null) {
+      merged.name = `decoration-${name}`;
+      merged.parent = root;
+      merged.isPickable = false;
+      merged.freezeWorldMatrix();
+    }
+  }
+}
+
+function addRoadMarkings(
+  scene: Scene,
+  root: TransformNode,
+  material: StandardMaterial
+): void {
+  const stripe = (
+    x: number,
+    z: number,
+    width: number,
+    depth: number,
+    y = 0.075
+  ): void => {
+    const mesh = MeshBuilder.CreateBox(
+      "road-marking",
+      { width, height: 0.01, depth },
+      scene
+    );
+    mesh.position.set(x, y, z);
+    mesh.material = material;
+    mesh.parent = root;
+    mesh.isPickable = false;
+    mesh.freezeWorldMatrix();
+  };
+  for (let x = 10; x <= 22; x += 3) {
+    stripe(x, 0, 1.4, 0.14);
+    stripe(-x, 0, 1.4, 0.14);
+  }
+  // A zebra crossing on each of the four roads that meet at the plaza.
+  for (let step = -3; step <= 3; step += 1) {
+    for (const side of [-1, 1]) {
+      stripe(side * 8, step * 1.2, 1.3, 0.55);
+      stripe(step * 1.2, side * 8.2, 0.55, 1.3);
+    }
+  }
+}
+
+/** Repeatable chance, so every device draws the same town. */
+function createRandom(seed: number): () => number {
+  let state = seed;
+  return () => {
+    state = (state * 48_271) % 2_147_483_647;
+    return state / 2_147_483_647;
+  };
+}
+
+/** Street lamps, trees and a skyline, all outside the walls. */
+function addSurroundings(
+  scene: Scene,
+  root: TransformNode
+): { lampMaterial: StandardMaterial; windowMaterial: StandardMaterial } {
+  const paint = (name: string, hex: string): StandardMaterial => {
+    const material = new StandardMaterial(name, scene);
+    material.diffuseColor = Color3.FromHexString(hex);
+    material.specularColor = Color3.Black();
+    return material;
+  };
+  const lampMaterial = paint("street-lamp-light", "#fff1c1");
+  const windowMaterial = paint("skyline-window", "#ffd98a");
+  const post = paint("street-lamp-post", "#2f3647");
+  const leaves = [
+    paint("leaves-one", "#2f9e6b"),
+    paint("leaves-two", "#4fb86c"),
+    paint("leaves-three", "#f2a65a")
+  ];
+  const trunk = paint("trunk", "#7a5236");
+  const walls = ["#5b6ea8", "#7b5ea7", "#4a7c9b", "#a86b7f", "#5f7f73"].map(
+    (hex, index) => paint(`skyline-${String(index)}`, hex)
+  );
+  const meadow = paint("meadow", "#3f9d74");
+
+  const finish = (mesh: Mesh, material: StandardMaterial): void => {
+    mesh.material = material;
+    mesh.parent = root;
+    mesh.isPickable = false;
+    mesh.freezeWorldMatrix();
+  };
+  const box = (
+    x: number,
+    y: number,
+    z: number,
+    width: number,
+    height: number,
+    depth: number,
+    material: StandardMaterial
+  ): void => {
+    const mesh = MeshBuilder.CreateBox(
+      "surroundings",
+      { width, height, depth },
+      scene
+    );
+    mesh.position.set(x, y, z);
+    finish(mesh, material);
+  };
+
+  box(0, -0.45, 0, 160, 0.4, 130, meadow);
+
+  for (const [x, z] of [
+    [-24.6, 5.6],
+    [-24.6, -5.6],
+    [24.6, 5.6],
+    [24.6, -5.6],
+    [-6, 18.6],
+    [6, 18.6],
+    [-6, -18.6],
+    [6, -18.6]
+  ] as const) {
+    box(x, 2, z, 0.16, 4, 0.16, post);
+    const inwardX = Math.abs(x) > 20 ? -Math.sign(x) * 0.6 : 0;
+    const inwardZ = Math.abs(x) > 20 ? 0 : -Math.sign(z) * 0.6;
+    box(x + inwardX, 4, z + inwardZ, 0.5, 0.18, 0.5, lampMaterial);
+  }
+
+  const random = createRandom(11);
+  for (let index = 0; index < 44; index += 1) {
+    const isSide = index % 2 === 0;
+    const sign = index % 4 < 2 ? -1 : 1;
+    const along = (random() * 2 - 1) * (isSide ? 20 : 30);
+    const away = random() * 2.5;
+    const x = isSide ? sign * (26 + away) : along;
+    const z = isSide ? along : sign * (20.5 + away);
+    if (Math.abs(isSide ? z : x) < 6) {
+      continue;
+    }
+    const size = 0.8 + random() * 0.7;
+    box(x, 0.5, z, 0.3, 1.4, 0.3, trunk);
+    const crown = MeshBuilder.CreateCylinder(
+      "tree-crown",
+      {
+        diameterTop: 0,
+        diameterBottom: 2.4 * size,
+        height: 3 * size,
+        tessellation: 7
+      },
+      scene
+    );
+    crown.position.set(x, 1.1 + 1.5 * size, z);
+    finish(crown, leaves[Math.floor(random() * leaves.length)] ?? meadow);
+  }
+
+  for (let index = 0; index < 26; index += 1) {
+    const isSide = index % 2 === 0;
+    const sign = index % 4 < 2 ? -1 : 1;
+    const along = -36 + (index / 26) * 72;
+    const x = isSide ? sign * (35 + random() * 6) : along;
+    const z = isSide ? along * 0.7 : sign * (29 + random() * 6);
+    const height = 4 + random() * (z < 0 && !isSide ? 2 : 9);
+    const width = 4 + random() * 2.5;
+    box(
+      x,
+      height / 2,
+      z,
+      width,
+      height,
+      width,
+      walls[Math.floor(random() * walls.length)] ?? meadow
+    );
+    const faceX = isSide ? x - (Math.sign(x) * width) / 2 : x;
+    const faceZ = isSide ? z : z - (Math.sign(z) * width) / 2;
+    for (let level = 1.4; level < height - 0.6; level += 1.6) {
+      if (random() < 0.7) {
+        box(
+          faceX,
+          level,
+          faceZ,
+          isSide ? 0.06 : width * 0.6,
+          0.55,
+          isSide ? width * 0.6 : 0.06,
+          windowMaterial
+        );
+      }
+    }
+  }
+  return { lampMaterial, windowMaterial };
 }

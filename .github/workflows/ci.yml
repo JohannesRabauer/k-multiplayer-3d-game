@@ -44,11 +44,6 @@ jobs:
       - name: Run mobile browser smoke test
         run: npm run test:smoke
 
-      - name: Build server container
-        run:
-          docker build --file apps/server/Dockerfile --tag
-          scooter-shooter-server:${{ github.sha }} .
-
       - name: Upload client build
         uses: actions/upload-artifact@v4
         with:

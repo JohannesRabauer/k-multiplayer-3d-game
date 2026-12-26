@@ -8,9 +8,10 @@
     />
     <meta
       name="description"
-      content="scooter-shooter, a mobile-first online 3D arena game."
+      content="scooter-shooter, a 3D arena game for one or for several devices in the same Wi-Fi."
     />
     <meta name="theme-color" content="#101b3b" />
+    <link rel="icon" href="./game-icon.svg" type="image/svg+xml" />
     <title>scooter-shooter</title>
     <script
       src="./legal.js"
@@ -24,104 +25,111 @@
     <main id="app" aria-live="polite">
       <section id="entry-screen" class="entry-screen">
         <div class="entry-card">
-          <p class="eyebrow">mobile arena shooter</p>
-          <h1>scooter-shooter</h1>
-          <p class="entry-card__intro">
-            Sign in to keep one stable player identity across devices.
-          </p>
-          <label class="bot-picker" for="bot-count">
-            <span>Training opponents</span>
-            <select id="bot-count">
-              <option value="1">1 bot</option>
-              <option value="2">2 bots</option>
-              <option value="3" selected>3 bots</option>
-              <option value="4">4 bots</option>
-              <option value="5">5 bots</option>
-              <option value="6">6 bots</option>
-              <option value="7">7 bots</option>
-              <option value="8">8 bots</option>
-            </select>
-          </label>
-          <button id="open-skin-editor" class="button button--secondary">
-            Customize character
-          </button>
-          <button id="open-car-editor" class="button button--secondary">
-            Design your car
-          </button>
-          <div id="signed-out-actions" class="entry-actions">
-            <button id="guest-sign-in" class="button button--primary">
-              Continue as guest
-            </button>
-            <button id="google-sign-in" class="button button--secondary">
-              Continue with Google
-            </button>
-          </div>
-          <div id="signed-in-menu" class="entry-menu" hidden>
-            <p class="identity-label">Signed in as</p>
-            <strong id="player-identity">Player</strong>
-            <span id="identity-kind" class="identity-kind"></span>
-            <button id="host-game" class="button button--primary">
-              Host an online game
-            </button>
-            <div class="join-row">
-              <label class="join-row__label" for="join-code">Game code</label>
+          <div class="entry-side">
+            <header class="entry-hero">
+              <p class="eyebrow">Blocktown arena</p>
+              <h1>scooter-shooter</h1>
+              <p class="entry-card__intro">
+                Play alone, or on several devices in the same Wi-Fi.
+              </p>
+            </header>
+
+            <label class="field" for="player-name">
+              <span>Your name</span>
               <input
-                id="join-code"
-                class="join-code-input"
+                id="player-name"
                 type="text"
-                inputmode="latin"
+                maxlength="16"
                 autocomplete="off"
-                autocapitalize="characters"
                 spellcheck="false"
-                maxlength="6"
-                placeholder="ABC123"
-                aria-describedby="online-message"
               />
-              <button id="join-game" class="button button--secondary">
-                Join
+            </label>
+            <div class="entry-looks">
+              <button id="open-skin-editor" class="button button--quiet">
+                Character
+              </button>
+              <button id="open-car-editor" class="button button--quiet">
+                Car
               </button>
             </div>
+
             <output
               id="online-message"
               class="online-message"
               aria-live="polite"
             ></output>
-            <div id="room-share" class="room-share" hidden>
-              <p class="room-share__label">Share this code</p>
-              <strong id="room-code" class="room-share__code">------</strong>
-              <button id="copy-invite" class="button button--quiet">
-                Copy invite link
-              </button>
-              <p id="room-roster" class="room-share__roster">
-                Waiting for another player…
-              </p>
-            </div>
-            <button id="open-training" class="button button--secondary">
-              Open training arena
-            </button>
-            <button id="link-google" class="button button--secondary" hidden>
-              Link Google account
-            </button>
-            <button id="sign-out" class="button button--quiet">Sign out</button>
-          </div>
-          <div id="account-conflict" class="account-conflict" hidden>
-            <p>
-              Switching uses the existing Google profile. The current guest
-              profile is not overwritten.
+            <p class="online-note">
+              Creating or joining a game uses
+              <a href="privacy.html">an introduction service</a> to find the
+              other device. After that the devices talk to each other directly.
             </p>
-            <button id="confirm-account-switch" class="button button--danger">
-              Switch to existing Google profile
-            </button>
           </div>
-          <output id="auth-message" class="auth-message" aria-live="polite">
-            Checking saved session…
-          </output>
-          <button id="offline-training" class="button button--quiet">
-            Preview offline training without signing in
-          </button>
-          <p class="online-note">
-            Sign in to host a game, then share the code so a friend can join.
-          </p>
+          <div class="entry-side">
+            <fieldset class="entry-group">
+              <legend>Match</legend>
+              <label class="field" for="match-mode">
+                <span>Mode</span>
+                <select id="match-mode">
+                  <option value="coop">Together against bots</option>
+                  <option value="battle">Blue against red</option>
+                </select>
+              </label>
+              <div class="field-row">
+                <label class="field" for="bot-count">
+                  <span>Bots</span>
+                  <select id="bot-count">
+                    <option value="0">No bots</option>
+                    <option value="1">1 bot</option>
+                    <option value="2">2 bots</option>
+                    <option value="3">3 bots</option>
+                    <option value="4">4 bots</option>
+                    <option value="5">5 bots</option>
+                    <option value="6">6 bots</option>
+                    <option value="7">7 bots</option>
+                    <option value="8">8 bots</option>
+                  </select>
+                </label>
+                <label class="field" for="bot-difficulty">
+                  <span>Bot skill</span>
+                  <select id="bot-difficulty">
+                    <option value="easy">Easy</option>
+                    <option value="normal">Normal</option>
+                    <option value="hard">Hard</option>
+                  </select>
+                </label>
+              </div>
+              <div class="field-row">
+                <button id="offline-training" class="button button--primary">
+                  Play alone
+                </button>
+                <button id="host-game" class="button button--primary">
+                  Create a game
+                </button>
+              </div>
+            </fieldset>
+
+            <fieldset class="entry-group">
+              <legend>Join a game</legend>
+              <div class="join-row">
+                <input
+                  id="join-code"
+                  class="join-code-input"
+                  type="text"
+                  inputmode="latin"
+                  autocomplete="off"
+                  autocapitalize="characters"
+                  spellcheck="false"
+                  maxlength="9"
+                  placeholder="ABC23"
+                  aria-label="Game code"
+                  aria-describedby="online-message"
+                />
+                <button id="join-game" class="button button--secondary">
+                  Join
+                </button>
+              </div>
+            </fieldset>
+          </div>
         </div>
       </section>
       <section
@@ -266,49 +274,102 @@
           id="game-canvas"
           aria-label="scooter-shooter game view"
         ></canvas>
+        <div id="float-layer" class="float-layer" aria-hidden="true"></div>
+        <div id="vignette" class="vignette" aria-hidden="true"></div>
         <section id="status-panel" class="status-panel">
-          <p class="eyebrow">offline training</p>
-          <h1>scooter-shooter</h1>
           <p id="status-message">Loading 3D engine...</p>
-          <button id="leave-training" class="button button--small">
-            Return to menu
-          </button>
+          <div class="status-panel__buttons">
+            <button id="leave-training" class="button button--small">
+              Leave
+            </button>
+            <button id="mute" class="button button--small">Sound on</button>
+            <button id="show-invite" class="button button--small" hidden>
+              Code
+            </button>
+          </div>
+        </section>
+        <section
+          id="room-share"
+          class="room-share"
+          aria-label="Invite others"
+          hidden
+        >
+          <p class="room-share__label">Others join with this code</p>
+          <strong id="room-code" class="room-share__code">-----</strong>
+          <div id="room-qr" class="room-share__qr" aria-hidden="true"></div>
+          <p class="room-share__hint">or scan it with a phone</p>
+          <div class="room-share__buttons">
+            <button id="copy-invite" class="button button--small">
+              Copy link
+            </button>
+            <button id="close-invite" class="button button--small">Hide</button>
+          </div>
         </section>
         <section
           id="game-controls"
           class="game-controls"
           aria-label="Game controls"
         >
-          <p class="desktop-controls">
-            WASD to move · Mouse to aim · Hold left click to fire · E for
-            vehicle
-          </p>
+          <dl class="desktop-controls">
+            <dt>W A S D</dt>
+            <dd>move</dd>
+            <dt>Mouse</dt>
+            <dd>aim and fire</dd>
+            <dt>Space</dt>
+            <dd>dash</dd>
+            <dt>R</dt>
+            <dd>reload</dd>
+            <dt>E</dt>
+            <dd>car</dd>
+            <dt>Tab</dt>
+            <dd>scores</dd>
+            <dt>Wheel</dt>
+            <dd>zoom</dd>
+          </dl>
           <button id="vehicle-action" class="button button--vehicle" hidden>
-            Drive vehicle
+            Drive your car
           </button>
-          <header class="match-score" aria-label="Match status">
-            <output class="match-score__team match-score__team--blue">
-              <span aria-hidden="true">◆</span>
+          <button
+            id="dash-action"
+            class="dash-button"
+            aria-label="Dash"
+            data-ready="true"
+          >
+            Dash
+          </button>
+          <button
+            id="match-score"
+            class="match-score"
+            aria-label="Match status, press for all scores"
+          >
+            <span class="match-score__team match-score__team--blue">
               <span>BLUE</span>
               <strong id="blue-score">0</strong>
-            </output>
-            <time id="match-timer" class="match-score__timer" datetime="PT4M">
-              04:00
+            </span>
+            <time id="match-timer" class="match-score__timer" datetime="PT0S">
+              0:00
             </time>
-            <output class="match-score__team match-score__team--red">
+            <span class="match-score__team match-score__team--red">
               <strong id="red-score">0</strong>
               <span>RED</span>
-              <span aria-hidden="true">◆</span>
-            </output>
-          </header>
+            </span>
+          </button>
+          <canvas
+            id="minimap"
+            class="minimap"
+            width="282"
+            height="210"
+            aria-hidden="true"
+          ></canvas>
+          <ul id="kill-feed" class="kill-feed" aria-live="polite"></ul>
           <div id="crosshair" class="crosshair" aria-hidden="true"></div>
+          <div id="banner" class="banner" aria-live="polite"></div>
           <output
             id="combat-feedback"
             class="combat-feedback"
             aria-live="assertive"
           ></output>
           <output id="match-state" class="match-state" aria-live="polite">
-            WAITING FOR PLAYERS
           </output>
           <output
             id="respawn-status"
@@ -318,14 +379,39 @@
           ></output>
           <div class="player-status" aria-label="Player status">
             <output class="player-status__health" aria-label="Health">
-              <span aria-hidden="true">♥</span>
               <strong id="health-value">100</strong>
+              <span class="bars" aria-hidden="true">
+                <span class="bar"><span id="health-bar"></span></span>
+                <span class="bar bar--shield"
+                  ><span id="shield-bar"></span
+                ></span>
+              </span>
             </output>
             <output class="player-status__ammo" aria-label="Ammunition">
+              <span id="weapon-name" class="weapon-name">Pistol</span>
               <strong id="ammo-value">8</strong>
-              <span>/ 8</span>
+              <span id="ammo-capacity">/ 8</span>
             </output>
+            <span id="boost-status" class="boost-status" hidden>SPEED</span>
           </div>
+          <section
+            id="scoreboard"
+            class="scoreboard"
+            aria-label="Scores"
+            hidden
+          >
+            <h2 id="scoreboard-title"></h2>
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Player</th>
+                  <th scope="col">Eliminations</th>
+                  <th scope="col">Defeats</th>
+                </tr>
+              </thead>
+              <tbody id="scoreboard-rows"></tbody>
+            </table>
+          </section>
           <div
             id="movement-joystick"
             class="joystick joystick--movement"

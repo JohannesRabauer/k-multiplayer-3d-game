@@ -149,14 +149,22 @@ export const BLUE_SPAWNS: readonly ArenaSpawn[] = [
   { x: -21, z: -8, yaw: Math.PI / 2 },
   { x: -21, z: 8, yaw: Math.PI / 2 },
   { x: -21, z: -12, yaw: Math.PI / 2 },
-  { x: -21, z: 12, yaw: Math.PI / 2 }
+  { x: -21, z: 12, yaw: Math.PI / 2 },
+  { x: -21, z: -4, yaw: Math.PI / 2 },
+  { x: -21, z: 4, yaw: Math.PI / 2 },
+  { x: -21, z: 0, yaw: Math.PI / 2 },
+  { x: -21, z: 15.5, yaw: Math.PI / 2 }
 ];
 
 export const RED_SPAWNS: readonly ArenaSpawn[] = [
   { x: 21, z: -8, yaw: -Math.PI / 2 },
   { x: 21, z: 8, yaw: -Math.PI / 2 },
   { x: 21, z: -12, yaw: -Math.PI / 2 },
-  { x: 21, z: 12, yaw: -Math.PI / 2 }
+  { x: 21, z: 12, yaw: -Math.PI / 2 },
+  { x: 21, z: -4, yaw: -Math.PI / 2 },
+  { x: 21, z: 4, yaw: -Math.PI / 2 },
+  { x: 21, z: 0, yaw: -Math.PI / 2 },
+  { x: 21, z: 15.5, yaw: -Math.PI / 2 }
 ];
 
 /**
@@ -403,9 +411,21 @@ function pushOutOfWorld(
   return { x, z };
 }
 
+/** Distance from inside the arena to the wall ahead, along one axis. */
+function distanceToWall(
+  origin: number,
+  direction: number,
+  wall: number
+): number {
+  return direction === 0
+    ? Number.POSITIVE_INFINITY
+    : Math.max(0, (Math.sign(direction) * wall - origin) / direction);
+}
+
 /**
  * Returns the distance along the segment at which it first meets an obstacle
- * tall enough to stop a shot, or undefined when the path is clear.
+ * tall enough to stop a shot or the wall around the arena, or undefined when
+ * the path is clear.
  */
 export function raycastObstacles(
   originX: number,
@@ -414,7 +434,11 @@ export function raycastObstacles(
   directionZ: number,
   maxDistance: number
 ): number | undefined {
-  let nearest: number | undefined;
+  const toWall = Math.min(
+    distanceToWall(originX, directionX, ARENA_WALL_X),
+    distanceToWall(originZ, directionZ, ARENA_WALL_Z)
+  );
+  let nearest = toWall < maxDistance ? toWall : undefined;
 
   for (const obstacle of ARENA_OBSTACLES) {
     if (obstacle.height < SHOT_HEIGHT) {

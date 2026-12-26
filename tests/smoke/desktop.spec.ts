@@ -1,9 +1,13 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+
+import { openMenu, playAlone, readPoint, waitUntilLive } from "./helpers.js";
 
 test("supports keyboard movement, mouse aiming, and mouse fire", async ({
   page
 }) => {
-  await openTraining(page);
+  await openMenu(page);
+  await playAlone(page);
+  await waitUntilLive(page);
   const gameShell = page.locator("#game-shell");
   const initialPosition = await gameShell.getAttribute("data-player-position");
   const initialAim = await gameShell.getAttribute("data-aim-direction");
@@ -26,9 +30,7 @@ test("supports keyboard movement, mouse aiming, and mouse fire", async ({
     "data-aim-direction",
     initialAim ?? ""
   );
-  const rightAim = parseVector(
-    await gameShell.getAttribute("data-aim-direction")
-  );
+  const rightAim = await readPoint(page, "aim-direction");
 
   await page.mouse.move(
     bounds.x + bounds.width * 0.2,
@@ -38,9 +40,7 @@ test("supports keyboard movement, mouse aiming, and mouse fire", async ({
   // vector, proving the aim revolves around the player.
   await expect
     .poll(async () => {
-      const leftAim = parseVector(
-        await gameShell.getAttribute("data-aim-direction")
-      );
+      const leftAim = await readPoint(page, "aim-direction");
       return rightAim.x * leftAim.x + rightAim.z * leftAim.z;
     })
     .toBeLessThan(-0.5);
@@ -50,11 +50,46 @@ test("supports keyboard movement, mouse aiming, and mouse fire", async ({
   await page.mouse.up();
 });
 
+test("a dash covers more ground than walking and then recharges", async ({
+  page
+}) => {
+  await openMenu(page);
+  await playAlone(page);
+  await waitUntilLive(page);
+  const dash = page.locator("#dash-action");
+  await expect(dash).toHaveAttribute("data-ready", "true");
+  const before = await readPoint(page, "player-position");
+  await page.keyboard.press("Space");
+  await expect(dash).toHaveAttribute("data-ready", "false");
+  await expect
+    .poll(async () => {
+      const now = await readPoint(page, "player-position");
+      return Math.hypot(now.x - before.x, now.z - before.z);
+    })
+    .toBeGreaterThan(1);
+  await expect(dash).toHaveAttribute("data-ready", "true", { timeout: 15_000 });
+});
+
+test("Tab shows everybody's scores for as long as it is held", async ({
+  page
+}) => {
+  await openMenu(page);
+  await playAlone(page, "3");
+  const scoreboard = page.locator("#scoreboard");
+  await expect(scoreboard).toBeHidden();
+  await page.keyboard.down("Tab");
+  await expect(scoreboard).toBeVisible();
+  await expect(page.locator("#scoreboard-rows tr")).toHaveCount(4);
+  await page.keyboard.up("Tab");
+  await expect(scoreboard).toBeHidden();
+});
+
 test("renders every bot shot and misses often enough to be beatable", async ({
   page
 }) => {
   test.setTimeout(180_000);
-  await openTraining(page);
+  await openMenu(page);
+  await playAlone(page, "4");
   const gameShell = page.locator("#game-shell");
 
   // Cumulative counters, because an individual tracer is only on screen for a
@@ -85,7 +120,8 @@ test("runs rounds with a frozen warmup instead of endless respawns", async ({
   page
 }) => {
   test.setTimeout(180_000);
-  await openTraining(page);
+  await openMenu(page);
+  await playAlone(page);
   const matchState = page.locator("#match-state");
   const gameShell = page.locator("#game-shell");
 
@@ -101,22 +137,8 @@ test("runs rounds with a frozen warmup instead of endless respawns", async ({
   await expect(matchState).toHaveAttribute("data-round", "1");
 });
 
-async function openTraining(page: Page): Promise<void> {
-  await page.goto("./");
-  await page.getByRole("button", { name: "Continue" }).click();
-  await page.locator("#offline-training").click();
-  await expect(page.locator("#status-message")).toContainText("ready", {
-    timeout: 15_000
-  });
-}
-
 function assertBounds(
   bounds: { height: number; width: number; x: number; y: number } | null
 ): asserts bounds is { height: number; width: number; x: number; y: number } {
   expect(bounds).not.toBeNull();
-}
-
-function parseVector(value: string | null): { x: number; z: number } {
-  const [x, z] = (value ?? "0,0").split(",").map(Number);
-  return { x: x ?? 0, z: z ?? 0 };
 }

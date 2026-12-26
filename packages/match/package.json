@@ -1,0 +1,24 @@
+{
+  "name": "@scooter-shooter/match",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "dependencies": {
+    "@scooter-shooter/game-config": "*",
+    "@scooter-shooter/protocol": "*",
+    "@scooter-shooter/simulation": "*"
+  },
+  "scripts": {
+    "build": "tsc --project tsconfig.json",
+    "prebuild": "npm run build --workspace @scooter-shooter/protocol && npm run build --workspace @scooter-shooter/simulation",
+    "test": "npm run build && node --test dist/*.test.js",
+    "pretypecheck": "npm run prebuild",
+    "typecheck": "tsc --project tsconfig.json --noEmit"
+  }
+}

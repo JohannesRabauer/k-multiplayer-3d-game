@@ -7,9 +7,11 @@
     "@babylonjs/core": "^9.27.1",
     "@babylonjs/loaders": "^9.27.1",
     "@scooter-shooter/game-config": "*",
+    "@scooter-shooter/match": "*",
     "@scooter-shooter/protocol": "*",
     "@scooter-shooter/simulation": "*",
-    "firebase": "^12.19.0"
+    "peerjs": "^1.5.5",
+    "uqr": "^0.1.3"
   },
   "devDependencies": {
     "vite": "^7.3.6",
@@ -18,8 +20,8 @@
   "scripts": {
     "build": "vite build",
     "dev": "vite",
-    "prebuild": "npm run build --workspace @scooter-shooter/protocol && npm run build --workspace @scooter-shooter/simulation",
-    "pretypecheck": "npm run build --workspace @scooter-shooter/protocol && npm run build --workspace @scooter-shooter/simulation",
+    "prebuild": "npm run build --workspace @scooter-shooter/match",
+    "pretypecheck": "npm run build --workspace @scooter-shooter/match",
     "preview": "vite preview",
     "test": "node --test",
     "typecheck": "tsc --project tsconfig.json --noEmit"

@@ -1,29 +1,10 @@
 import type { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { Node } from "@babylonjs/core/node";
 import { ImportMeshAsync } from "@babylonjs/core/Loading/sceneLoader";
-import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Scene } from "@babylonjs/core/scene";
 
 const ASSET_ROOT = `${import.meta.env.BASE_URL}assets/kenney/`;
-
-export async function addCharacterModel(
-  scene: Scene,
-  parent: AbstractMesh,
-  model: "bot" | "player",
-  instanceName: string
-): Promise<TransformNode> {
-  const root = await importModel(
-    scene,
-    `${ASSET_ROOT}characters/`,
-    `${model}.glb`,
-    instanceName
-  );
-  root.parent = parent;
-  root.position.y = -0.95;
-  root.scaling.setAll(0.25);
-  return root;
-}
 
 export async function addVehiclePropModel(
   scene: Scene,

@@ -1,7 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
 const port = 4173;
-const gameServerPort = 8787;
+const introducerPort = 9100;
 const basePath = "/k-multiplayer-3d-game/";
 
 export default defineConfig({
@@ -22,14 +22,10 @@ export default defineConfig({
       timeout: 30_000
     },
     {
-      // Realtime server for the multiplayer smoke test. Unverified tokens are
-      // accepted so the preview build does not need Firebase credentials.
-      command: "node apps/server/dist/index.js",
-      port: gameServerPort,
-      env: {
-        PORT: String(gameServerPort),
-        ALLOW_UNVERIFIED_TOKENS: "true"
-      },
+      // Stands in for the public PeerJS service, so the tests that connect
+      // two browsers need no internet.
+      command: `node scripts/introducer.mjs ${String(introducerPort)}`,
+      port: introducerPort,
       reuseExistingServer: process.env.CI === undefined,
       timeout: 30_000
     }

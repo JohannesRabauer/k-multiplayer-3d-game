@@ -7,7 +7,6 @@ license files are stored beside the imported models.
 
 | Pack                  | Version | Project use                              | Source                                       | Modifications                                      |
 | --------------------- | ------- | ---------------------------------------- | -------------------------------------------- | -------------------------------------------------- |
-| Blocky Characters     | 2.0     | Player and enemy character models        | https://kenney.nl/assets/blocky-characters   | Renamed selected GLB files; transformed at runtime |
 | City Kit (Commercial) | 2.1     | Buildings and plaza props                | https://kenney.nl/assets/city-kit-commercial | Renamed selected GLB files; transformed at runtime |
 | Car Kit               | 3.1     | Drivable cars, crates, and traffic cones | https://kenney.nl/assets/car-kit             | Renamed selected GLB files; transformed at runtime |
 

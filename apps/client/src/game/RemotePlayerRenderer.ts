@@ -20,10 +20,11 @@ import { carCircles, type CircleObstacle } from "@scooter-shooter/simulation";
 
 import { buildCar } from "./CarBuilder";
 import { CAR_GROUND_OFFSET } from "./CarLot";
-import { buildCharacter } from "./CharacterBuilder";
+import { buildCharacter, poseCharacter } from "./CharacterBuilder";
+import { HeldWeapon } from "./HeldWeapon";
 
 interface SnapshotSample {
-  /** Server clock time of the snapshot, so jitter on the wire does not matter. */
+  /** Host clock time of the snapshot, so jitter on the wire does not matter. */
   readonly serverTimeMs: number;
   readonly position: Vector3;
   readonly yaw: number;
@@ -45,6 +46,11 @@ interface RemotePlayer {
   readonly mesh: Mesh;
   readonly team: Team;
   readonly healthFill: Mesh;
+  readonly shieldBubble: Mesh;
+  readonly weapon: HeldWeapon;
+  stride: number;
+  effort: number;
+  isProtected: boolean;
   character: TransformNode | undefined;
   readonly label: Mesh;
   samples: SnapshotSample[];
@@ -54,7 +60,7 @@ interface RemotePlayer {
 }
 
 /**
- * Snapshots arrive at the server tick rate, which is far below the render
+ * Snapshots arrive at the host tick rate, which is far below the render
  * rate. Remote avatars are therefore drawn slightly in the past and
  * interpolated between the two samples that straddle that render time, which
  * trades a little latency for motion that does not stutter.
@@ -73,16 +79,26 @@ export class RemotePlayerRenderer {
   readonly #carDesigns = new Map<string, CarDesign>();
   readonly #cars = new Map<string, RemoteCar>();
   readonly #names = new Map<string, string>();
+  readonly #bots = new Set<string>();
   readonly #blueMaterial: StandardMaterial;
   readonly #redMaterial: StandardMaterial;
   readonly #healthBackMaterial: StandardMaterial;
   readonly #healthFillMaterial: StandardMaterial;
+  readonly #shieldMaterial: StandardMaterial;
+  readonly #onCharacterBuilt: (character: TransformNode) => void;
   #localPlayerId: string | undefined;
-  /** Local clock minus server clock, tracked as a jitter-resistant minimum. */
+  /** Local clock minus host clock, tracked as a jitter-resistant minimum. */
   #clockOffsetMs: number | undefined;
+  #lastUpdateMs = 0;
 
-  constructor(scene: Scene) {
+  constructor(
+    scene: Scene,
+    onCharacterBuilt: (character: TransformNode) => void = () => undefined
+  ) {
     this.#scene = scene;
+    this.#onCharacterBuilt = onCharacterBuilt;
+    this.#shieldMaterial = unlitMaterial("remote-shield", "#7ae7ff", scene);
+    this.#shieldMaterial.alpha = 0.22;
 
     this.#blueMaterial = unlitMaterial("remote-blue", "#57c7ff", scene);
     this.#redMaterial = unlitMaterial("remote-red", "#ff557c", scene);
@@ -113,12 +129,11 @@ export class RemotePlayerRenderer {
   /** Learns who is in the room so skins and names are known before spawning. */
   registerMember(member: RoomMember): void {
     this.#names.set(member.playerId, member.displayName);
-    if (member.skin !== undefined) {
-      this.setSkin(member.playerId, member.skin);
+    if (member.isBot) {
+      this.#bots.add(member.playerId);
     }
-    if (member.car !== undefined) {
-      this.setCar(member.playerId, member.car);
-    }
+    this.setSkin(member.playerId, member.skin);
+    this.setCar(member.playerId, member.car);
   }
 
   /** Applies a car design immediately if the car exists, otherwise on spawn. */
@@ -146,7 +161,9 @@ export class RemotePlayerRenderer {
   }
 
   #buildRemoteCar(playerId: string, design: CarDesign): TransformNode {
-    return buildCar(this.#scene, design, `remote-${playerId}-car`);
+    const car = buildCar(this.#scene, design, `remote-${playerId}-car`);
+    this.#onCharacterBuilt(car);
+    return car;
   }
 
   #placeCar(car: RemoteCar): void {
@@ -169,6 +186,7 @@ export class RemotePlayerRenderer {
       skin,
       `remote-${playerId}-model`
     );
+    this.#onCharacterBuilt(remote.character);
   }
 
   /** Feeds one authoritative snapshot in, spawning avatars as players appear. */
@@ -217,6 +235,11 @@ export class RemotePlayerRenderer {
       remote.isAlive = snapshot.isAlive;
       remote.mesh.setEnabled(snapshot.isAlive);
       this.#setHealth(remote, snapshot.health);
+      remote.shieldBubble.setEnabled(snapshot.shield > 0);
+      remote.weapon.show(snapshot.weapon);
+      remote.isProtected = snapshot.isProtected;
+      const speed = Math.hypot(snapshot.velocity.x, snapshot.velocity.z);
+      remote.effort = Math.min(1, speed / 5);
       remote.samples.push({
         serverTimeMs,
         position,
@@ -246,6 +269,7 @@ export class RemotePlayerRenderer {
     }
     this.#skins.delete(playerId);
     this.#names.delete(playerId);
+    this.#bots.delete(playerId);
     const car = this.#cars.get(playerId);
     if (car !== undefined) {
       car.node.dispose(false, false);
@@ -254,10 +278,13 @@ export class RemotePlayerRenderer {
     this.#carDesigns.delete(playerId);
   }
 
-  /** Creates or moves a player's car to where the server says it is. */
+  /** Creates or moves a player's car to where the host says it is. */
   #applyVehicle(remote: RemotePlayer, snapshot: PlayerSnapshot): void {
     const vehicle = snapshot.vehicle;
     if (vehicle === undefined) {
+      // A bot has handed its parking bay over to somebody who joined.
+      this.#cars.get(remote.playerId)?.node.dispose(false, false);
+      this.#cars.delete(remote.playerId);
       return;
     }
     let car = this.#cars.get(remote.playerId);
@@ -287,14 +314,31 @@ export class RemotePlayerRenderer {
     }
   }
 
+  /** The host's clock at the moment that is currently on screen. */
+  getViewTimeMs(nowMs: number): number | undefined {
+    return this.#clockOffsetMs === undefined
+      ? undefined
+      : nowMs - this.#clockOffsetMs - INTERPOLATION_DELAY_MS;
+  }
+
   /** Advances every avatar to its interpolated pose for this frame. */
   update(nowMs: number): void {
-    if (this.#clockOffsetMs === undefined) {
+    const renderTimeMs = this.getViewTimeMs(nowMs);
+    if (renderTimeMs === undefined) {
       return;
     }
-    const renderTimeMs = nowMs - this.#clockOffsetMs - INTERPOLATION_DELAY_MS;
+    const elapsedMs = Math.min(100, nowMs - this.#lastUpdateMs);
+    this.#lastUpdateMs = nowMs;
 
     for (const remote of this.#players.values()) {
+      remote.stride += remote.effort * elapsedMs * 0.013;
+      if (remote.character !== undefined) {
+        poseCharacter(remote.character, remote.stride, remote.effort);
+        // Blinking shows who cannot be hurt yet.
+        remote.mesh.scaling.setAll(
+          remote.isProtected && Math.floor(nowMs / 120) % 2 === 0 ? 0.94 : 1
+        );
+      }
       const samples = remote.samples;
       const newest = samples[samples.length - 1];
       if (newest === undefined) {
@@ -378,6 +422,9 @@ export class RemotePlayerRenderer {
     readonly skin: Skin;
     readonly car: CarDesign;
     readonly driving: boolean;
+    readonly isBot: boolean;
+    readonly x: number;
+    readonly z: number;
   }[] {
     return [...this.#players.values()].map((remote) => ({
       playerId: remote.playerId,
@@ -386,13 +433,11 @@ export class RemotePlayerRenderer {
       isAlive: remote.isAlive,
       skin: remote.skin,
       car: this.#cars.get(remote.playerId)?.design ?? { ...DEFAULT_CAR },
-      driving: this.#cars.get(remote.playerId)?.driving ?? false
+      driving: this.#cars.get(remote.playerId)?.driving ?? false,
+      isBot: this.#bots.has(remote.playerId),
+      x: remote.mesh.position.x,
+      z: remote.mesh.position.z
     }));
-  }
-
-  /** Health of a remote player as last reported by the server. */
-  getHealth(playerId: string): number | undefined {
-    return this.#players.get(playerId)?.health;
   }
 
   dispose(): void {
@@ -409,6 +454,7 @@ export class RemotePlayerRenderer {
   /** Frees one avatar without touching the materials the team shares. */
   #disposeRemote(remote: RemotePlayer): void {
     remote.character?.dispose(false, true);
+    remote.weapon.dispose();
     remote.label.dispose(false, true);
     remote.mesh.dispose(false, false);
   }
@@ -444,6 +490,8 @@ export class RemotePlayerRenderer {
       skin,
       `remote-${snapshot.playerId}-model`
     );
+
+    this.#onCharacterBuilt(character);
 
     // A team ring under the feet keeps allies and enemies apart whatever skin
     // they wear.
@@ -486,11 +534,26 @@ export class RemotePlayerRenderer {
     label.parent = mesh;
     label.position.y = 2.05;
 
+    const shieldBubble = MeshBuilder.CreateSphere(
+      `remote-${snapshot.playerId}-shield`,
+      { diameter: 2.6, segments: 10 },
+      this.#scene
+    );
+    shieldBubble.parent = mesh;
+    shieldBubble.material = this.#shieldMaterial;
+    shieldBubble.isPickable = false;
+    shieldBubble.setEnabled(false);
+
     const remote: RemotePlayer = {
       playerId: snapshot.playerId,
       mesh,
       team: snapshot.team,
       healthFill,
+      shieldBubble,
+      weapon: new HeldWeapon(this.#scene, mesh, `remote-${snapshot.playerId}`),
+      stride: 0,
+      effort: 0,
+      isProtected: false,
       character,
       label,
       samples: [],

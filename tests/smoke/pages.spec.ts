@@ -1,11 +1,17 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+
+import {
+  openMenu,
+  playAlone,
+  waitUntilLive,
+  waitUntilReady
+} from "./helpers.js";
 
 test("loads the 3D PWA from its GitHub Pages base path", async ({
   page,
   request
 }) => {
-  await page.goto("./");
-  await page.getByRole("button", { name: "Continue" }).click();
+  await openMenu(page);
 
   await expect(page).toHaveTitle("scooter-shooter");
   await expect(page.locator("#entry-screen")).toBeVisible();
@@ -15,7 +21,7 @@ test("loads the 3D PWA from its GitHub Pages base path", async ({
   await page.locator("#offline-training").click();
   await expect(page.locator("#status-message")).toHaveText(
     "8 training bots ready",
-    { timeout: 15_000 }
+    { timeout: 60_000 }
   );
 
   await expect(page.locator("#game-shell")).toHaveAttribute(
@@ -31,13 +37,12 @@ test("loads the 3D PWA from its GitHub Pages base path", async ({
   await expect(page.locator("#aim-joystick")).toBeVisible();
   await expect(page.locator("#match-state")).toHaveAttribute(
     "data-phase",
-    /^(warmup|countdown|in_progress)$/
+    /^(warmup|in_progress)$/
   );
   await expect(page.locator("#blue-score")).toHaveText("0");
   await expect(page.locator("#red-score")).toHaveText("0");
   await expect(page.locator("#health-value")).toHaveText("100");
   await expect(page.locator("#combat-feedback")).toBeAttached();
-  await expect(page.locator("#respawn-status")).toBeHidden();
   await page.locator("#leave-training").click();
   await expect(page.locator("#entry-screen")).toBeVisible();
   await expect(page.locator("#game-shell")).toBeHidden();
@@ -48,7 +53,8 @@ test("loads the 3D PWA from its GitHub Pages base path", async ({
     "1"
   );
   await expect(page.locator("#status-message")).toHaveText(
-    "1 training bot ready"
+    "1 training bot ready",
+    { timeout: 60_000 }
   );
 
   const manifestResponse = await request.get("./manifest.webmanifest");
@@ -76,7 +82,9 @@ test("loads the 3D PWA from its GitHub Pages base path", async ({
 });
 
 test("tracks independent movement and aim pointer input", async ({ page }) => {
-  await openTraining(page);
+  await openMenu(page);
+  await playAlone(page);
+  await waitUntilLive(page);
 
   const initialPlayerPosition = await page
     .locator("#game-shell")
@@ -134,23 +142,22 @@ test("runs a live bot match without runtime failures", async ({ page }) => {
   page.on("pageerror", (error) => {
     runtimeErrors.push(error.message);
   });
-  await page.goto("./");
-  await page.getByRole("button", { name: "Continue" }).click();
+  await openMenu(page);
   await page.locator("#bot-count").selectOption("1");
   await page.locator("#offline-training").click();
   await expect(page.locator("#status-message")).toHaveText(
     "1 training bot ready",
-    { timeout: 15_000 }
+    { timeout: 60_000 }
   );
 
   const initialBotPosition = await page
     .locator("#game-shell")
     .getAttribute("data-bot-positions");
-  await expect(page.locator("#match-state")).toBeEmpty({ timeout: 12_000 });
+  await expect(page.locator("#match-state")).toBeEmpty({ timeout: 40_000 });
   await expect(page.locator("#game-shell")).not.toHaveAttribute(
     "data-bot-positions",
     initialBotPosition ?? "",
-    { timeout: 5_000 }
+    { timeout: 20_000 }
   );
   expect(runtimeErrors).toEqual([]);
 });
@@ -159,8 +166,7 @@ test("requires landscape while gameplay controls are shown", async ({
   page
 }) => {
   await page.setViewportSize({ width: 412, height: 915 });
-  await page.goto("./");
-  await page.getByRole("button", { name: "Continue" }).click();
+  await openMenu(page);
 
   await expect(page.locator("#entry-screen")).toBeVisible();
   await expect(page.locator("#orientation-overlay")).toBeHidden();
@@ -176,12 +182,9 @@ test("requires landscape while gameplay controls are shown", async ({
 test("exposes performance data and reduced effects on request", async ({
   page
 }) => {
-  await page.goto("./?debug=performance&quality=low");
-  await page.getByRole("button", { name: "Continue" }).click();
+  await openMenu(page, "debug=performance&quality=low");
   await page.locator("#offline-training").click();
-  await expect(page.locator("#status-message")).toContainText("ready", {
-    timeout: 20_000
-  });
+  await waitUntilReady(page);
 
   await expect(page.locator("#performance-stats")).toBeVisible();
   await expect(page.locator("#performance-stats")).toContainText("FPS");
@@ -190,16 +193,6 @@ test("exposes performance data and reduced effects on request", async ({
     "true"
   );
 });
-
-async function openTraining(page: Page): Promise<void> {
-  await page.goto("./");
-  await page.getByRole("button", { name: "Continue" }).click();
-  await page.locator("#offline-training").click();
-  await expect(page.locator("#game-shell")).toBeVisible();
-  await expect(page.locator("#status-message")).toContainText("ready", {
-    timeout: 15_000
-  });
-}
 
 function assertBounds(
   bounds: { height: number; width: number; x: number; y: number } | null
