@@ -27,6 +27,9 @@ export default tseslint.config(
       }
     },
     rules: {
+      // False positives for every Babylon.js StandardMaterial: its class chain
+      // goes through mixins, which this rule does not recognise as Material.
+      "@typescript-eslint/no-unsafe-class-instance-assignment": "off",
       "@typescript-eslint/consistent-type-imports": [
         "error",
         {
