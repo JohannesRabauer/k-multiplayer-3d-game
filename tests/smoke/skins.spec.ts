@@ -4,6 +4,7 @@ const SERVER_OVERRIDE = "?server=ws://127.0.0.1:8787";
 
 async function openLobby(page: Page): Promise<void> {
   await page.goto(SERVER_OVERRIDE);
+  await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.locator("#entry-screen")).toBeVisible();
   await expect(page.locator("#host-game")).toBeEnabled();
 }
@@ -30,6 +31,8 @@ test("a saved skin survives a restart", async ({ page }) => {
   await customize(page);
 
   await page.reload();
+
+  await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.locator("#entry-screen")).toBeVisible();
   await page.locator("#open-skin-editor").click();
 

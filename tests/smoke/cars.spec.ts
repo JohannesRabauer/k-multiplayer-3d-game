@@ -55,6 +55,7 @@ async function walkToOwnCar(page: Page): Promise<void> {
 
 async function startTraining(page: Page): Promise<void> {
   await page.goto("./");
+  await page.getByRole("button", { name: "Continue" }).click();
   await page.locator("#offline-training").click();
   await expect(page.locator("#status-message")).toContainText("ready", {
     timeout: 20_000
@@ -63,8 +64,10 @@ async function startTraining(page: Page): Promise<void> {
 
 test("a saved car design survives a restart", async ({ page }) => {
   await page.goto("./");
+  await page.getByRole("button", { name: "Continue" }).click();
   await designCar(page);
   await page.reload();
+  await page.getByRole("button", { name: "Continue" }).click();
   await page.locator("#open-car-editor").click();
   await expect(
     page.locator('[data-car-option="bodyStyle:pickup"]')
@@ -80,6 +83,7 @@ test("a saved car design survives a restart", async ({ page }) => {
 test("you drive exactly the car you designed", async ({ page }) => {
   test.setTimeout(120_000);
   await page.goto("./");
+  await page.getByRole("button", { name: "Continue" }).click();
   await designCar(page);
   await page.locator("#car-close").click();
   await page.locator("#offline-training").click();
@@ -186,6 +190,7 @@ test("the other player sees my car design and me driving it", async ({
 
   try {
     await host.goto(SERVER_OVERRIDE);
+    await host.getByRole("button", { name: "Continue" }).click();
     await expect(host.locator("#host-game")).toBeEnabled();
     await designCar(host);
     await host.locator("#car-close").click();
@@ -198,6 +203,7 @@ test("the other player sees my car design and me driving it", async ({
     ).trim();
 
     await guest.goto(SERVER_OVERRIDE);
+    await guest.getByRole("button", { name: "Continue" }).click();
     await expect(guest.locator("#join-game")).toBeEnabled();
     await guest.locator("#join-code").fill(roomCode);
     await guest.locator("#join-game").click();

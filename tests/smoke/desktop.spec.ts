@@ -103,6 +103,7 @@ test("runs rounds with a frozen warmup instead of endless respawns", async ({
 
 async function openTraining(page: Page): Promise<void> {
   await page.goto("./");
+  await page.getByRole("button", { name: "Continue" }).click();
   await page.locator("#offline-training").click();
   await expect(page.locator("#status-message")).toContainText("ready", {
     timeout: 15_000

@@ -5,6 +5,7 @@ test("loads the 3D PWA from its GitHub Pages base path", async ({
   request
 }) => {
   await page.goto("./");
+  await page.getByRole("button", { name: "Continue" }).click();
 
   await expect(page).toHaveTitle("scooter-shooter");
   await expect(page.locator("#entry-screen")).toBeVisible();
@@ -134,6 +135,7 @@ test("runs a live bot match without runtime failures", async ({ page }) => {
     runtimeErrors.push(error.message);
   });
   await page.goto("./");
+  await page.getByRole("button", { name: "Continue" }).click();
   await page.locator("#bot-count").selectOption("1");
   await page.locator("#offline-training").click();
   await expect(page.locator("#status-message")).toHaveText(
@@ -158,6 +160,7 @@ test("requires landscape while gameplay controls are shown", async ({
 }) => {
   await page.setViewportSize({ width: 412, height: 915 });
   await page.goto("./");
+  await page.getByRole("button", { name: "Continue" }).click();
 
   await expect(page.locator("#entry-screen")).toBeVisible();
   await expect(page.locator("#orientation-overlay")).toBeHidden();
@@ -174,6 +177,7 @@ test("exposes performance data and reduced effects on request", async ({
   page
 }) => {
   await page.goto("./?debug=performance&quality=low");
+  await page.getByRole("button", { name: "Continue" }).click();
   await page.locator("#offline-training").click();
   await expect(page.locator("#status-message")).toContainText("ready", {
     timeout: 20_000
@@ -189,6 +193,7 @@ test("exposes performance data and reduced effects on request", async ({
 
 async function openTraining(page: Page): Promise<void> {
   await page.goto("./");
+  await page.getByRole("button", { name: "Continue" }).click();
   await page.locator("#offline-training").click();
   await expect(page.locator("#game-shell")).toBeVisible();
   await expect(page.locator("#status-message")).toContainText("ready", {

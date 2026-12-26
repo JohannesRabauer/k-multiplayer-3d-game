@@ -67,6 +67,7 @@ test("an unknown room code is rejected with a readable message", async ({
 
 async function openLobby(page: Page): Promise<void> {
   await page.goto(SERVER_OVERRIDE);
+  await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.locator("#entry-screen")).toBeVisible();
   await expect(page.locator("#host-game")).toBeEnabled();
 }

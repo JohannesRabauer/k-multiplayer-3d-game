@@ -41,5 +41,11 @@ export default tseslint.config(
     languageOptions: {
       globals: globals.node
     }
+  },
+  {
+    files: ["apps/client/public/legal.js"],
+    languageOptions: {
+      globals: globals.browser
+    }
   }
 );
