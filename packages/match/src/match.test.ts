@@ -292,9 +292,49 @@ void describe("movement", () => {
       clock += 10_000;
       blue.move(1_000, 0, { clientTimeMs: clock, dashMs: 1_000 });
     });
-    // Half a second of running plus one full dash is all there is to gain.
+    // Half a second of running, the banked time and one full dash are all
+    // there is to gain.
     const travelled = match.player(blue).positionX + 21;
-    assert.ok(travelled < 6 * (0.5 + 0.25 + 0.2 * 2) + 0.1, String(travelled));
+    assert.ok(travelled < 6 * (0.5 + 0.5 + 0.2 * 2) + 0.1, String(travelled));
+  });
+
+  void it("moves players on slow devices as far as their own screen does", () => {
+    for (const frameMs of [50, 150, 250]) {
+      const { match, blue } = startBattle();
+      const player = match.player(blue);
+      blue.move(0, 0);
+      place(player, -21, 0);
+      let sinceFrameMs = 0;
+      match.run(1_500, () => {
+        sinceFrameMs += 50;
+        if (sinceFrameMs === frameMs) {
+          sinceFrameMs = 0;
+          blue.move(1, 0);
+        }
+      });
+      const travelled = player.positionX + 21;
+      assert.ok(
+        Math.abs(travelled - 9) < 0.1,
+        `${String(frameMs)} ms frames covered ${String(travelled)} m`
+      );
+    }
+  });
+
+  void it("credits a dash in full when a slow device sends two frames at once", () => {
+    const { match, blue } = startBattle();
+    const player = match.player(blue);
+    const { nowMs } = match;
+    blue.move(0, 0, { clientTimeMs: nowMs });
+    match.run(200);
+    blue.move(0, 0, { clientTimeMs: nowMs + 200 });
+    match.run(150);
+    place(player, -21, 0);
+    blue.move(1, 0, { clientTimeMs: nowMs + 370, dashMs: 170 });
+    blue.move(1, 0, { clientTimeMs: nowMs + 560, dashMs: 30 });
+    match.run(200);
+    const travelled = player.positionX + 21;
+    // 360 ms of running and 200 ms of dash at three times the speed.
+    assert.ok(Math.abs(travelled - 4.56) < 0.1, String(travelled));
   });
 
   void it("does not count a frame twice when it is sent again", () => {

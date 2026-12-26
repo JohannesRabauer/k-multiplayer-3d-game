@@ -157,6 +157,20 @@ void describe("parking", () => {
   });
 });
 
+void describe("long steps", () => {
+  void it("cannot skip through an obstacle in one move", () => {
+    for (const box of ARENA_OBSTACLES) {
+      const fromZ = box.centerZ - box.halfDepth - 0.6;
+      const toZ = box.centerZ + box.halfDepth + 0.6;
+      const walked = resolveMovement(box.centerX, fromZ, box.centerX, toZ);
+      assert.ok(
+        walked.z < box.centerZ,
+        `walked through ${JSON.stringify(box)}`
+      );
+    }
+  });
+});
+
 void describe("driving collisions", () => {
   void it("stops a car at a building instead of driving through it", () => {
     let x = -4;

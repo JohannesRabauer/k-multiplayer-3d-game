@@ -7,6 +7,13 @@ import type { OwnCar } from "./CarLot";
 import type { LocalPlayerController } from "./LocalPlayerController";
 
 /**
+ * Once the car is in reach, this much farther still counts, so a small
+ * correction by the host never takes the button away again. It is well inside
+ * the extra reach the host allows.
+ */
+const KEEP_REACH_DISTANCE = 0.75;
+
+/**
  * Lets the player get into and out of their own car. While driving, the car
  * follows the player controller, which moves it with the shared collision
  * code; the walking avatar is hidden inside it.
@@ -85,7 +92,7 @@ export class VehicleController {
     const player = this.#playerController.getPosition();
     this.#isNearby =
       Math.hypot(player.x - this.#car.pose.x, player.z - this.#car.pose.z) <=
-      VEHICLE_ENTER_DISTANCE;
+      VEHICLE_ENTER_DISTANCE + (this.#isNearby ? KEEP_REACH_DISTANCE : 0);
     this.#actionButton.hidden = !this.#isNearby;
     this.#actionButton.textContent = "Drive your car";
   };

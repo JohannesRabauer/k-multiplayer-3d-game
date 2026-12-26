@@ -7,6 +7,7 @@ import type { Scene } from "@babylonjs/core/scene";
 import { DEFAULT_GAME_CONFIG } from "@scooter-shooter/game-config";
 import {
   DASH,
+  MAX_MOVE_STEP_MS,
   PICKUP_EFFECTS,
   VEHICLE_SPEED_MULTIPLIER,
   getVehicleExit,
@@ -68,7 +69,9 @@ export class LocalPlayerController {
     window.addEventListener("blur", this.#onBlur);
 
     this.#observer = scene.onBeforeRenderObservable.add(() => {
-      this.#update(Math.min(scene.getEngine().getDeltaTime() / 1_000, 0.25));
+      this.#update(
+        Math.min(scene.getEngine().getDeltaTime(), MAX_MOVE_STEP_MS) / 1_000
+      );
     });
   }
 

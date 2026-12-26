@@ -12,6 +12,7 @@ import {
   PICKUP_SPOTS,
   PLAYER_RADIUS,
   RoundMatch,
+  MAX_MOVE_STEP_MS,
   VEHICLE_ENTER_DISTANCE,
   VEHICLE_SPEED_MULTIPLIER,
   WEAPONS,
@@ -38,10 +39,11 @@ const MOVE_SPEED = DEFAULT_GAME_CONFIG.movement.speedMetersPerSecond;
 const MAX_HEALTH = DEFAULT_GAME_CONFIG.health.maximum;
 const MATCH = DEFAULT_GAME_CONFIG.match;
 
-/** Longest single step any one frame may be credited, regardless of its claim. */
-const MAX_CREDITED_STEP_MS = 100;
-/** Unspent movement time a player can bank, which absorbs network bursts. */
-const MAX_MOVE_BUDGET_MS = 250;
+/**
+ * Unspent movement time a player can bank. Slow devices and network bursts
+ * deliver two long frames at once, and both must count in full.
+ */
+const MAX_MOVE_BUDGET_MS = 2 * MAX_MOVE_STEP_MS;
 /** Shots closer together than this share of the fire interval are refused. */
 const FIRE_INTERVAL_TOLERANCE = 0.6;
 /** Extra reach when checking a request to get into a car: the client decides
@@ -242,7 +244,7 @@ function applyInputs(room: Room, player: MatchPlayer, nowMs: number): void {
         : frame.clientTimeMs - player.lastFrameTimeMs;
     player.lastFrameTimeMs = frame.clientTimeMs;
     const stepMs = Math.min(
-      clamp(rawStep, 0, MAX_CREDITED_STEP_MS),
+      clamp(rawStep, 0, MAX_MOVE_STEP_MS),
       player.moveBudgetMs
     );
     player.moveBudgetMs -= stepMs;

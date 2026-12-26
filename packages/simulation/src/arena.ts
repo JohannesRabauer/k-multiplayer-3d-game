@@ -52,6 +52,13 @@ export const CAR_CIRCLE_OFFSET = 0.7;
 export const VEHICLE_SPEED_MULTIPLIER = 1.75;
 /** How close a player must be to a car to get in. */
 export const VEHICLE_ENTER_DISTANCE = 4;
+/**
+ * Longest time one frame may move a player. The host and every player's own
+ * device must agree on it, or slow devices are pulled back all the time.
+ */
+export const MAX_MOVE_STEP_MS = 250;
+/** Longer moves are checked in pieces, so none can skip through a thin wall. */
+const MAX_COLLISION_STEP = 0.4;
 /** Cars a room can park; one bay per player. */
 export const MAX_PARKING_SLOTS = 8;
 
@@ -232,11 +239,32 @@ export function resolveMovement(
   circles: readonly CircleObstacle[] = [],
   radius: number = PLAYER_RADIUS
 ): { readonly x: number; readonly z: number } {
-  const resolved = pushOutOfWorld(toX, toZ, radius, circles);
-  if (!Number.isFinite(resolved.x) || !Number.isFinite(resolved.z)) {
+  return moveInSteps(fromX, fromZ, toX, toZ, (x, z) =>
+    pushOutOfWorld(x, z, radius, circles)
+  );
+}
+
+/** Walks a move in short pieces, letting the world correct each of them. */
+function moveInSteps(
+  fromX: number,
+  fromZ: number,
+  toX: number,
+  toZ: number,
+  resolve: (x: number, z: number) => { readonly x: number; readonly z: number }
+): { readonly x: number; readonly z: number } {
+  const distance = Math.hypot(toX - fromX, toZ - fromZ);
+  if (!Number.isFinite(distance)) {
     return { x: fromX, z: fromZ };
   }
-  return resolved;
+  const steps = Math.max(1, Math.ceil(distance / MAX_COLLISION_STEP));
+  let position = { x: fromX, z: fromZ };
+  for (let step = 0; step < steps; step += 1) {
+    position = resolve(
+      position.x + (toX - fromX) / steps,
+      position.z + (toZ - fromZ) / steps
+    );
+  }
+  return position;
 }
 
 /**
@@ -252,8 +280,19 @@ export function resolveVehicleMovement(
   yaw: number,
   circles: readonly CircleObstacle[] = []
 ): { readonly x: number; readonly z: number } {
-  let x = toX;
-  let z = toZ;
+  return moveInSteps(fromX, fromZ, toX, toZ, (x, z) =>
+    pushCarOutOfWorld(x, z, yaw, circles)
+  );
+}
+
+function pushCarOutOfWorld(
+  startX: number,
+  startZ: number,
+  yaw: number,
+  circles: readonly CircleObstacle[]
+): { readonly x: number; readonly z: number } {
+  let x = startX;
+  let z = startZ;
   for (let pass = 0; pass < 4; pass += 1) {
     let moved = false;
     for (const sign of [1, -1]) {
@@ -271,9 +310,6 @@ export function resolveVehicleMovement(
     if (!moved) {
       break;
     }
-  }
-  if (!Number.isFinite(x) || !Number.isFinite(z)) {
-    return { x: fromX, z: fromZ };
   }
   return { x, z };
 }
